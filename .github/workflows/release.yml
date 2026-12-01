@@ -191,6 +191,51 @@ jobs:
             echo "APPLE_TEAM_ID=$APPLE_TEAM_ID"
           } >> "$GITHUB_ENV"
 
+      # Tauri fetches NSIS itself and stops on a bad copy ("hash mismatch of downloaded file": three
+      # times in a row for 1.1.3's Windows Downloader build, 2026-12-01, while the file on GitHub was
+      # fine). So it is fetched here, with retries, from Tauri's release first and our own copy
+      # second, checked against the same SHA-1 as Tauri's (tauri-bundler, nsis/mod.rs), and put where
+      # Tauri looks (%LOCALAPPDATA%\tauri\NSIS); the build then finds it ready. When the Tauri CLI
+      # moves to a newer NSIS, update the two names and hashes here (a mismatch only means Tauri
+      # downloads it itself again).
+      - name: NSIS ready before the build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          function Get-Checked($name, $sha1, $urls) {
+            $out = Join-Path $env:RUNNER_TEMP $name
+            for ($try = 1; $try -le 4; $try++) {
+              foreach ($u in $urls) {
+                curl.exe -sfL --retry 3 --max-time 300 -o $out $u
+                if ($LASTEXITCODE -eq 0 -and (Test-Path $out) -and (Get-FileHash $out -Algorithm SHA1).Hash -eq $sha1) {
+                  Write-Host "$name ok from ${u}"
+                  return $out
+                }
+                Write-Host "$name from ${u} failed or has the wrong hash (try ${try})"
+              }
+              Start-Sleep -Seconds 15
+            }
+            throw "could not fetch a good $name"
+          }
+          $tools = Join-Path $env:LOCALAPPDATA "tauri"
+          $nsis = Join-Path $tools "NSIS"
+          New-Item -ItemType Directory -Force $tools | Out-Null
+          if (Test-Path $nsis) { Remove-Item -Recurse -Force $nsis }
+          if (Test-Path (Join-Path $tools "nsis-3.11")) { Remove-Item -Recurse -Force (Join-Path $tools "nsis-3.11") }
+          $zip = Get-Checked "nsis-3.11.zip" "EF7FF767E5CBD9EDD22ADD3A32C9B8F4500BB10D" @(
+            "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.11/nsis-3.11.zip",
+            "https://dl.grabnconvert.com/engines/nsis-3.11/nsis-3.11.zip")
+          Expand-Archive -Path $zip -DestinationPath $tools -Force
+          Rename-Item (Join-Path $tools "nsis-3.11") "NSIS"
+          $dll = Get-Checked "nsis_tauri_utils.dll" "75197FEE3C6A814FE035788D1C34EAD39349B860" @(
+            "https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.5.3/nsis_tauri_utils.dll",
+            "https://dl.grabnconvert.com/engines/nsis-3.11/nsis_tauri_utils-0.5.3.dll")
+          $add = Join-Path $nsis "Plugins\x86-unicode\additional"
+          New-Item -ItemType Directory -Force $add | Out-Null
+          Copy-Item $dll (Join-Path $add "nsis_tauri_utils.dll")
+          if (-not (Test-Path (Join-Path $nsis "makensis.exe"))) { throw "NSIS was not unpacked where Tauri looks" }
+          Write-Host "NSIS ready at $nsis"
+
       - name: Build only (test run)
         if: env.IS_TEST == 'true'
         env:
