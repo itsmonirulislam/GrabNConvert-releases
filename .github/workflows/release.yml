@@ -1,5 +1,6 @@
 # Build GrabNConvert for macOS (Apple Silicon, Intel) and Windows and publish the release here.
-# From 1.1.0 every release holds two apps (docs/editions.md in the source): GrabNConvert (the paid
+# From 1.1.0 to 1.1.5 every release held two apps (docs/editions.md in the source); after 1.1.5 only
+# GrabNConvert is released (the Downloader's builds are commented out in the matrix). GrabNConvert (the paid
 # "pro" edition, same bundle id and feed as before, so installed apps update into it) and the free
 # GrabNConvert Downloader (its own bundle id, assets named GrabNConvert.Downloader_*, its own feed
 # latest-downloader.json).
@@ -93,18 +94,21 @@ jobs:
             platform: windows-x64
             edition: pro
             args: ""
-          - os: macos-15
-            platform: macos-arm64
-            edition: downloader
-            args: --config src-tauri/tauri.macos-arm64.conf.json
-          - os: macos-15
-            platform: macos-x64
-            edition: downloader
-            args: --target x86_64-apple-darwin --config src-tauri/tauri.macos-x64.conf.json
-          - os: windows-latest
-            platform: windows-x64
-            edition: downloader
-            args: ""
+          # The free Downloader is no longer released (owner, 2026-12-09; 1.1.5 was its last
+          # version). Its three builds stay here, commented out, to bring back; the feed job skips
+          # latest-downloader.json by itself when a release has no Downloader files.
+          # - os: macos-15
+          #   platform: macos-arm64
+          #   edition: downloader
+          #   args: --config src-tauri/tauri.macos-arm64.conf.json
+          # - os: macos-15
+          #   platform: macos-x64
+          #   edition: downloader
+          #   args: --target x86_64-apple-darwin --config src-tauri/tauri.macos-x64.conf.json
+          # - os: windows-latest
+          #   platform: windows-x64
+          #   edition: downloader
+          #   args: ""
     runs-on: ${{ matrix.os }}
     steps:
       - name: Source (private repo, read-only key)
