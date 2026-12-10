@@ -154,7 +154,12 @@ jobs:
         # hands it over (TAURI_CONFIG). Without it Windows failed on the missing deno.exe/whisper-cli.exe.
         run: |
           if [ -f tauri.edition.json ]; then export TAURI_CONFIG="$(cat tauri.edition.json)"; fi
-          cargo test --lib --test ffmpeg_real --test queue_real $EDITION_CARGO_ARGS
+          # The names of failed tests go on the run's page: the full log needs a GitHub sign-in, and the
+          # Intel job stopped here twice (2026-12-09 and 10) while the same tests passed elsewhere.
+          if ! cargo test --no-fail-fast --lib --test ffmpeg_real --test queue_real $EDITION_CARGO_ARGS 2>&1 | tee "$RUNNER_TEMP/rust-tests.log"; then
+            grep -E -A3 "^test .*FAILED|panicked at|^error" "$RUNNER_TEMP/rust-tests.log" | head -30 | cut -c1-300 | while IFS= read -r line; do echo "::error::$line"; done || true
+            exit 1
+          fi
 
       # Mac: Developer ID. Tauri signs and notarises the app but leaves bundle.resources unsigned,
       # so the engines are signed here first (scripts/sign-engines.mjs in the source). The APPLE_*
